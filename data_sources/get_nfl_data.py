@@ -340,6 +340,7 @@ def fetch_nfl_scores(season=None, week=1, season_type="reg"):
                     "statusCode": status_code,
                     "kickoff_date_de": kickoff_date,
                     "kickoff_time_de": kickoff_time,
+                    "kickoff_epoch": kickoff_berlin.timestamp() if kickoff_berlin else None,
                     "homeTeamLogo": get_team_logo_path(home_abv),
                     "awayTeamLogo": get_team_logo_path(away_abv),
                     "quarters": [],

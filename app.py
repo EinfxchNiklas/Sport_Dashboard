@@ -150,6 +150,10 @@ def _is_nfl_game_pending(game):
     if status_code == '0':
         return True
 
+    # "Final/OT" must not be mistaken for a game that is still in overtime.
+    if status.startswith('final'):
+        return False
+
     # Keep live or interrupted games in the currently selected week.
     pending_markers = (
         'live',
@@ -168,8 +172,26 @@ def _is_nfl_game_pending(game):
     return any(marker in status for marker in pending_markers)
 
 
+# Assumed game length plus a grace period before the next week is shown.
+NFL_GAME_DURATION_SECONDS = 4 * 60 * 60
+NFL_WEEK_SWITCH_DELAY_SECONDS = 24 * 60 * 60
+
+
+def _is_nfl_week_current(games):
+    """A week stays selected until 24h after its last game has ended."""
+    if any(_is_nfl_game_pending(game) for game in games):
+        return True
+
+    kickoffs = [g.get('kickoff_epoch') for g in games if g.get('kickoff_epoch')]
+    if not kickoffs:
+        return False
+
+    switch_time = max(kickoffs) + NFL_GAME_DURATION_SECONDS + NFL_WEEK_SWITCH_DELAY_SECONDS
+    return time.time() < switch_time
+
+
 def _find_latest_available_nfl_week(season, season_type, max_week):
-    """Return the first not-yet-completed week for the given season/type."""
+    """Return the current week: the first one not finished more than 24h ago."""
     fallback_week = 1
 
     for week in range(1, max_week + 1):
@@ -180,7 +202,7 @@ def _find_latest_available_nfl_week(season, season_type, max_week):
         if not games:
             return week, None, False
 
-        if any(_is_nfl_game_pending(game) for game in games):
+        if _is_nfl_week_current(games):
             return week, games, False
 
         fallback_week = min(week + 1, max_week)
